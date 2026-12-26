@@ -180,6 +180,8 @@ executable "$home/.nvm/versions/node/v24.0.0/bin/node" < /dev/null
 executable "$home/.local/share/pipx/venvs/black/bin/black" < /dev/null
 link "$home/.local/bin/black" "$home/.local/share/pipx/venvs/black/bin/black"
 executable "$home/.local/bin/handmade" < /dev/null
+executable "$home/.sometool/bin/sometool" < /dev/null
+executable "$home/.sometool/cache/x/bin/deep" < /dev/null
 
 for command in rg localtool rustup; do
     executable "$home/.cargo/bin/$command" < /dev/null
@@ -276,6 +278,9 @@ check "rustup: rustc not attributed to cargo" rustc \
     "🟡 Probably via: rustup — rustc (same file as $home/.cargo/bin/rustup)"
 check "Manual install: ~/.local/bin" handmade \
     "🟡 Probably via: manual install — handmade (based on path $home/.local/bin/handmade)"
+check_origin "Manual install: ~/.<tool>/bin" "$home/.sometool/bin/sometool" \
+    "probable|manual install|sometool|based on path $home/.sometool/bin/sometool"
+check_origin "Manual install: deeper hidden folder stays unknown" "$home/.sometool/cache/x/bin/deep" ""
 check_origin "Manual install: /opt" /opt/pwhich-test \
     "probable|manual install|pwhich-test|based on path /opt/pwhich-test"
 check_origin "Manual install: /usr/local" /usr/local/bin/pwhich-test \

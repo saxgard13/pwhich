@@ -158,6 +158,12 @@ detect_by_path() {
                 return
                 ;;
         esac
+        # Install scripts often use ~/.<tool>/bin: accept this exact depth only
+        name=${path#"$HOME"/}
+        if [[ "$name" == .*/bin/* && "$name" != */*/*/* ]]; then
+            echo "probable|manual install|${command##*/}|based on path $path"
+            return
+        fi
     done
 }
 
