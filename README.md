@@ -8,6 +8,7 @@
 
 - **Unified search**: Queries APT (`dpkg`), Snap and Flatpak at the same time.
 - **AppImage detection**: Searches the usual folders (`~/Applications`, `~/AppImages`, `~/.local/bin`, `/opt`, Downloads, Desktop) and the application menu shortcuts. An AppImage stored elsewhere without a shortcut is not found.
+- **Other origins**: Recognizes commands installed with npm, nvm, pipx, cargo or rustup, and manual installs (`/opt`, `/usr/local`, `~/.local`, `~/bin`).
 - **Binary location**: Shows the path of the executable and, if it is a symbolic link, its real target.
 - **Verdict line**: States how the application was installed, with the evidence and a confidence level.
 - **Update hint**: Tells how to update the application, depending on how it was installed.
@@ -33,7 +34,7 @@
 
 - Ubuntu / Debian (or derivative): the APT lookup relies on `dpkg`.
 - `bash` and `sudo` (to copy the executable into `/usr/local/bin`).
-- Optional: `snap` and `flatpak`. They are skipped when not installed.
+- Optional: `snap`, `flatpak`, `npm`, `pipx` and `cargo`. They are skipped when not installed.
 
 ---
 
@@ -96,7 +97,7 @@ The first line is the verdict:
 
 - ✅ **Installed via**: stated by the package manager itself.
 - 🟡 **Probably via**: deduced from a path, a file name, or the only similar name found.
-- ❓ **Origin unknown**: no package manager knows this executable (manual install, for example).
+- ❓ **Origin unknown**: no package manager knows this executable, and its path gives no clue.
 - ℹ️ **Also installed via**: another package manager has an application with the same name.
 
 The 🔄 line is guidance only: `pwhich` never runs the command and does not check whether an update is available. If a command fails, refer to the documentation of the package manager. A `.deb` installed by hand, without a repository, is reported as not updated by APT.

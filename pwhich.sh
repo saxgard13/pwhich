@@ -49,6 +49,29 @@ update_hint() {
         AppImage)
             echo "🔄 Update: from the application if it offers it, otherwise download the new version, make it executable (chmod +x) and replace the old file"
             ;;
+        npm)
+            echo "🔄 Update: npm update -g $2 (with nvm, applies to the active Node version only)"
+            ;;
+        nvm)
+            echo "🔄 Update: nvm install --lts (global npm packages are not carried over)"
+            ;;
+        pipx)
+            echo "🔄 Update: pipx upgrade $2"
+            ;;
+        rustup)
+            echo "🔄 Update: rustup update"
+            ;;
+        cargo)
+            # Without confirmation, the crate name is unknown: it may differ from the command
+            if [ "$level" = "certain" ]; then
+                echo "🔄 Update: cargo install $2"
+            else
+                echo "🔄 Update: cargo install <crate> (list the crates with: cargo install --list)"
+            fi
+            ;;
+        "manual install")
+            echo "🔄 Update: no standard command, use the updater of the application or repeat the original install method"
+            ;;
     esac
 }
 
@@ -68,6 +91,74 @@ apt_owner() {
         fi
     done
     return 1
+}
+
+# Classify an executable that no system package manager knows, from its path:
+# $1 = command path, $2 = real path. Same output as detect_origin.
+detect_by_path() {
+    local command=$1 path=$2 cargo_bin=${CARGO_HOME:-$HOME/.cargo}/bin name root
+
+    case "$path" in
+        */lib/node_modules/*)
+            root=${path%%/lib/node_modules/*}/lib/node_modules
+            name=${path#"$root"/}
+            # Keep "package", or "@scope/package"
+            if [[ "$name" == @* ]]; then
+                name=$(cut -d / -f 1-2 <<< "$name")
+            else
+                name=${name%%/*}
+            fi
+            if npm ls -g --depth=0 --parseable "$name" 2>/dev/null | grep -qxF -- "$root/$name"; then
+                echo "certain|npm|$name|confirmed by npm ls -g"
+            else
+                echo "probable|npm|$name|based on path $path"
+            fi
+            return
+            ;;
+        */.nvm/versions/node/*/bin/node)
+            name=${path%/bin/node}
+            echo "probable|nvm|Node.js ${name##*/}|based on path $path"
+            return
+            ;;
+        */pipx/venvs/*)
+            name=${path#*/pipx/venvs/}
+            name=${name%%/*}
+            if pipx list --short 2>/dev/null | cut -d ' ' -f 1 | grep -qxF -- "$name"; then
+                echo "certain|pipx|$name|confirmed by pipx list"
+            else
+                echo "probable|pipx|$name|based on path $path"
+            fi
+            return
+            ;;
+    esac
+
+    if [ "${command%/*}" = "$cargo_bin" ]; then
+        # rustup installs cargo, rustc... as links to its own binary
+        if [ "$command" -ef "$cargo_bin/rustup" ]; then
+            echo "probable|rustup|${command##*/}|same file as $cargo_bin/rustup"
+            return
+        fi
+        # The list has one "crate version:" line, then its commands, indented.
+        # Skip crates built from a folder or a git repository: "crate version (source):"
+        name=$(cargo install --list 2>/dev/null | cmd=${command##*/} awk '
+            /^[^ ]/ {crate = /\(/ ? "" : $1; next}
+            $1 == ENVIRON["cmd"] && crate != "" {print crate; exit}')
+        if [ -n "$name" ]; then
+            echo "certain|cargo|$name|confirmed by cargo install --list"
+        else
+            echo "probable|cargo|${command##*/}|based on path $command"
+        fi
+        return
+    fi
+
+    for path in "$command" "$path"; do
+        case "$path" in
+            /opt/* | /usr/local/* | "$HOME"/.local/* | "$HOME"/bin/*)
+                echo "probable|manual install|${command##*/}|based on path $path"
+                return
+                ;;
+        esac
+    done
 }
 
 # Classify an executable: prints "level|origin|name|evidence".
@@ -120,6 +211,8 @@ detect_origin() {
         echo "certain|APT|$name|confirmed by dpkg -S"
     elif [[ "${path,,}" == *.appimage ]]; then
         echo "probable|AppImage|${path##*/}|based on the file extension"
+    else
+        detect_by_path "$1" "$path"
     fi
 }
 
