@@ -204,7 +204,7 @@ full_path=$managers:$commands:$tools
 
 check "APT: owner of the command, not the similar names" apt-tool \
     "✅ Installed via: APT — apt-tool (confirmed by dpkg -S)" \
-    "🔄 Update: with the Software Updater (all packages), or this package only: sudo apt update && sudo apt install --only-upgrade apt-tool" \
+    "🔄 Update: with the update tool of your system (all packages), or this package only: sudo apt update && sudo apt install --only-upgrade apt-tool" \
     "!apt-tool-extra"
 check "APT: command that is a link" apt-link \
     "✅ Installed via: APT — apt-tool (confirmed by dpkg -S)" \
@@ -215,7 +215,7 @@ check "APT: special characters in the command name" "odd[1]" \
     "✅ Installed via: APT — odd-pkg (confirmed by dpkg -S)"
 check "APT: .deb without a repository" vendor-app \
     "🔄 Update: not updated by APT (no repository provides it), download the new .deb from the vendor" \
-    "!Software Updater"
+    "!update tool of your system"
 check "APT: package that only launches the snap" snapwrap \
     "↪ This APT package only launches the Snap version" \
     "ℹ️ Also installed via: Snap — snapwrap" \
