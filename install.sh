@@ -7,8 +7,7 @@ cd "$(dirname "$0")"
 echo "🚀 Installing 'pwhich'..."
 
 # 1. Copy the script to /usr/local/bin
-sudo cp pwhich.sh /usr/local/bin/pwhich
-sudo chmod +x /usr/local/bin/pwhich
+sudo install -m 755 pwhich.sh /usr/local/bin/pwhich
 echo "✔ Executable copied to /usr/local/bin/pwhich"
 
 # 2. Install the .desktop file for GNOME
