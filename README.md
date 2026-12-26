@@ -10,6 +10,7 @@
 - **AppImage detection**: Searches the usual folders (`~/Applications`, `~/AppImages`, `~/.local/bin`, `/opt`, Downloads, Desktop) and the application menu shortcuts. An AppImage stored elsewhere without a shortcut is not found.
 - **Binary location**: Shows the path of the executable and, if it is a symbolic link, its real target.
 - **Verdict line**: States how the application was installed, with the evidence and a confidence level.
+- **Update hint**: Tells how to update the application, depending on how it was installed.
 - **Ownership check**: Asks `dpkg` which package owns the executable, instead of listing every package with a similar name.
 - **Partial name matching**: Lists the packages with a similar name when the command is not in the `PATH`.
 - **GNOME application shortcut**: Integrates into the applications menu and opens an interactive terminal.
@@ -81,6 +82,7 @@ pwhich --pause
 🔍 Looking up origin of: python3
 ----------------------------------------
 ✅ Installed via: APT — python3.14-minimal (confirmed by dpkg -S)
+🔄 Update: sudo apt update && sudo apt install --only-upgrade python3.14-minimal
 
 📍 Executable: /usr/bin/python3
 🔗 Links to  : /usr/bin/python3.14
@@ -96,6 +98,8 @@ The first line is the verdict:
 - 🟡 **Probably via**: deduced from a path, a file name, or the only similar name found.
 - ❓ **Origin unknown**: no package manager knows this executable (manual install, for example).
 - ℹ️ **Also installed via**: another package manager has an application with the same name.
+
+The 🔄 line is guidance only: `pwhich` never runs the command and does not check whether an update is available. If a command fails, refer to the documentation of the package manager. A `.deb` installed by hand, without a repository, is reported as not updated by APT.
 
 ---
 
