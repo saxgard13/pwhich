@@ -27,52 +27,77 @@ if [ -z "$app" ]; then
     exit 0
 fi
 
-echo "🔍 Looking up origin of: $app"
-echo "----------------------------------------"
+# Print the package owning a file, as stated by dpkg. Fails if there is none.
+apt_owner() {
+    local path pattern owner
+    # Some packages still register /bin/x for a file that lives in /usr/bin/x
+    for path in "$1" "${1#/usr}"; do
+        # dpkg -S expects a pattern: escape its special characters
+        pattern=$(printf '%s' "$path" | sed 's/[][*?\\]/\\&/g')
+        owner=$(LC_ALL=C dpkg -S "$pattern" 2>/dev/null | grep -v '^diversion ' | head -n 1)
+        if [ -n "$owner" ]; then
+            owner=${owner%%: /*}
+            # Keep the first name, without its architecture (libfoo:amd64)
+            echo "${owner%%[:,]*}"
+            return 0
+        fi
+    done
+    return 1
+}
 
-# 1. System binary location
-bin=$(type -P -- "$app")
-if [ -n "$bin" ]; then
-    echo "📍 Executable: $bin"
-    # Show the real target if the executable is a symbolic link
-    real=$(readlink -f -- "$bin")
-    if [ "$real" != "$bin" ]; then
-        echo "🔗 Links to  : $real"
+# Classify an executable: prints "level|origin|name|evidence".
+# level is "certain" (stated by the package manager) or "probable" (guessed).
+# Prints nothing when the origin is unknown.
+detect_origin() {
+    local path=$1 link name target
+
+    # Follow the links one by one: every snap command ends up on the snapd
+    # binary, so the final target alone would wrongly point to APT.
+    while true; do
+        # Compare the folder only: "*" in a pattern would also match subfolders
+        case "${path%/*}" in
+            /snap/bin | */flatpak/exports/bin)
+                # Keep the last link in the folder (a snap alias links to its command)
+                link=$path
+                ;;
+        esac
+        [ -L "$path" ] || break
+        target=$(readlink -- "$path")
+        case "$target" in
+            /*) path=$target ;;
+            *) path=${path%/*}/$target ;;
+        esac
+    done
+
+    name=${link##*/}
+    case "$link" in
+        /snap/bin/*)
+            name=${name%%.*}
+            if snap list "$name" &>/dev/null; then
+                echo "certain|Snap|$name|confirmed by snap list"
+            else
+                echo "probable|Snap|$name|based on path $link"
+            fi
+            return
+            ;;
+        */flatpak/exports/bin/*)
+            if flatpak info "$name" &>/dev/null; then
+                echo "certain|Flatpak|$name|confirmed by flatpak info"
+            else
+                echo "probable|Flatpak|$name|based on path $link"
+            fi
+            return
+            ;;
+    esac
+
+    path=$(readlink -f -- "$path")
+    if name=$(apt_owner "$path"); then
+        echo "certain|APT|$name|confirmed by dpkg -S"
+    elif [[ "${path,,}" == *.appimage ]]; then
+        echo "probable|AppImage|${path##*/}|based on the file extension"
     fi
-else
-    echo "📍 Executable: Not found in PATH"
-fi
-echo ""
+}
 
-# 2. APT / DEB lookup
-deb=$(dpkg -l -- "*$app*" 2>/dev/null | grep ^ii)
-if [ -n "$deb" ]; then
-    echo "📦 APT package (DEB):"
-    echo "$deb" | awk '{printf "   - %-25s %-20s\n", $2, $3}'
-    echo ""
-fi
-
-# 3. Snap lookup
-if command -v snap &>/dev/null; then
-    snap_res=$(snap list 2>/dev/null | grep -iF -- "$app")
-    if [ -n "$snap_res" ]; then
-        echo "🟢 Snap package:"
-        echo "$snap_res" | awk '{printf "   - %-25s %-20s\n", $1, $2}'
-        echo ""
-    fi
-fi
-
-# 4. Flatpak lookup
-if command -v flatpak &>/dev/null; then
-    fp_res=$(flatpak list 2>/dev/null | grep -iF -- "$app")
-    if [ -n "$fp_res" ]; then
-        echo "🔵 Flatpak package:"
-        echo "$fp_res" | awk '{printf "   - %-25s %-20s (%s)\n", $1, $2, $3}'
-        echo ""
-    fi
-fi
-
-# 5. AppImage lookup
 # AppImages have no registry: search the usual folders, then the menu shortcuts.
 find_appimages() {
     local name=${1,,} file shortcut title
@@ -105,7 +130,151 @@ find_appimages() {
     done
 }
 
+# Filter tab-separated lines on stdin: keep those whose column 1 or 2 matches
+# the searched name. mode is "exact" or "partial".
+match_name() {
+    mode=$1 name=${app,,} columns=$2 awk -F'\t' '{
+        for (i = 1; i <= ENVIRON["columns"]; i++) {
+            value = tolower($i)
+            if (value == ENVIRON["name"] || (ENVIRON["mode"] == "partial" && index(value, ENVIRON["name"]))) {
+                print
+                next
+            }
+        }
+    }'
+}
+
+echo "🔍 Looking up origin of: $app"
+echo "----------------------------------------"
+
+# 1. Executable: location, real target and origin
+bin=$(type -P -- "$app")
+real=""
+level=""
+origin=""
+if [ -n "$bin" ]; then
+    real=$(readlink -f -- "$bin")
+    IFS='|' read -r level origin name evidence <<< "$(detect_origin "$bin")"
+fi
+
+# 2. Lookups by name (columns: name, version - Flatpak: name, id, version)
+apt_all=$(dpkg-query -W -f='${db:Status-Abbrev}\t${Package}\t${Version}\n' 2>/dev/null \
+    | grep '^ii' | cut -f 2-)
+apt_exact=$(match_name exact 1 <<< "$apt_all")
+if [ "$origin" = "APT" ]; then
+    # The owner is known: show it instead of every package with a similar name
+    apt_res=$(app=$name match_name exact 1 <<< "$apt_all")
+elif [ -n "$bin" ]; then
+    apt_res=$apt_exact
+else
+    apt_res=$(match_name partial 1 <<< "$apt_all")
+fi
+
+snap_all=""
+if command -v snap &>/dev/null; then
+    snap_all=$(snap list 2>/dev/null | awk 'NR > 1 {print $1 "\t" $2}')
+fi
+snap_exact=$(match_name exact 1 <<< "$snap_all")
+snap_res=$(match_name partial 1 <<< "$snap_all")
+
+fp_all=""
+if command -v flatpak &>/dev/null; then
+    fp_all=$(flatpak list --columns=name,application,version 2>/dev/null)
+fi
+fp_exact=$(match_name exact 2 <<< "$fp_all")
+fp_res=$(match_name partial 2 <<< "$fp_all")
+
 appimage_res=$(find_appimages "$app" | sort -u)
+
+# 3. Verdict: "certain" only when a package manager states it
+if [ "$level" = "certain" ]; then
+    echo "✅ Installed via: $origin — $name ($evidence)"
+elif [ "$level" = "probable" ]; then
+    echo "🟡 Probably via: $origin — $name ($evidence)"
+elif [ -n "$bin" ]; then
+    echo "❓ Origin unknown (manual install?)"
+fi
+
+# The Ubuntu "firefox" package, for example, only installs a script starting the snap
+if [ "$origin" = "APT" ] && grep -Iq '/snap/bin/' -- "$real" 2>/dev/null; then
+    echo "↪ This APT package only launches the Snap version"
+fi
+
+# Same name known by another manager: a second install, or the only one
+# when there is no command in PATH (graphical applications).
+found=$bin
+report_exact() {
+    local names
+    if [ -z "$2" ] || [ "$1" = "$origin" ]; then
+        return
+    fi
+    names=$(cut -f 1 <<< "$2" | sort -u | paste -sd ' ')
+    if [ -n "$bin" ]; then
+        echo "ℹ️ Also installed via: $1 — $names$3"
+    else
+        echo "✅ Installed via: $1 — $names (confirmed by $4)"
+    fi
+    found=yes
+}
+note=""
+if [[ "$(cut -f 2 <<< "$apt_exact")" == *snap* ]]; then
+    note=" (transitional package for the Snap version)"
+fi
+report_exact "APT" "$apt_exact" "$note" "dpkg-query"
+report_exact "Snap" "$snap_exact" "" "snap list"
+report_exact "Flatpak" "$fp_exact" "" "flatpak list"
+
+if [ -z "$found" ]; then
+    if [ -n "$appimage_res" ]; then
+        echo "🟡 Probably via: AppImage (based on file or shortcut name)"
+    elif [ -n "$apt_res$snap_res$fp_res" ]; then
+        # One line per similar name: "origin — name"
+        similar=$({
+            awk -F'\t' 'NF {print "APT — " $1}' <<< "$apt_res"
+            awk -F'\t' 'NF {print "Snap — " $1}' <<< "$snap_res"
+            awk -F'\t' 'NF {print "Flatpak — " $1}' <<< "$fp_res"
+        } | sort -u)
+        if [ "$(wc -l <<< "$similar")" -eq 1 ]; then
+            echo "🟡 Probably via: $similar (only similar name found)"
+        else
+            echo "❓ No exact match, similar names are listed below"
+        fi
+    else
+        echo "❓ Nothing found"
+    fi
+fi
+echo ""
+
+# 4. Details
+if [ -n "$bin" ]; then
+    echo "📍 Executable: $bin"
+    # Show the real target if the executable is a symbolic link
+    if [ "$real" != "$bin" ]; then
+        echo "🔗 Links to  : $real"
+    fi
+else
+    echo "📍 Executable: Not found in PATH"
+fi
+echo ""
+
+if [ -n "$apt_res" ]; then
+    echo "📦 APT package (DEB):"
+    echo "$apt_res" | awk -F'\t' '{printf "   - %-25s %-20s\n", $1, $2}'
+    echo ""
+fi
+
+if [ -n "$snap_res" ]; then
+    echo "🟢 Snap package:"
+    echo "$snap_res" | awk -F'\t' '{printf "   - %-25s %-20s\n", $1, $2}'
+    echo ""
+fi
+
+if [ -n "$fp_res" ]; then
+    echo "🔵 Flatpak package:"
+    echo "$fp_res" | awk -F'\t' '{printf "   - %-25s %-20s (%s)\n", $1, $2, $3}'
+    echo ""
+fi
+
 if [ -n "$appimage_res" ]; then
     echo "🟣 AppImage:"
     echo "$appimage_res" | awk '{printf "   - %s\n", $0}'
