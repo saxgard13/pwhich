@@ -20,11 +20,6 @@ Re-evaluate: 2026-12 or on the first config or credential file added to the repo
 
 Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback) and an update hint for each known origin (APT, Snap, Flatpak, AppImage, npm, nvm, pipx, cargo, rustup, manual install).
 
-[NOTE][Debt][feature/install-history] `source: feat/update` — optional extra context for APT packages.
-Proposal: tell whether the package was installed manually or pulled in as a dependency (`apt-mark showmanual`), and show the install date from `/var/log/apt/history.log`.
-Risk: none — nice-to-have.
-Re-evaluate: 2027-01.
-
 ### Design rules for origin detection and update hints
 
 Apply to `detect_origin`, `detect_by_path`, `update_hint` and the verdict line. A wrong verdict is worse than no verdict, and hint texts go stale.
