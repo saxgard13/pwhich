@@ -18,32 +18,19 @@ Re-evaluate: 2026-12 or on the first config or credential file added to the repo
 
 ## Features
 
-Goal: answer "how did I install this application, and how do I update it?" reliably. Today `pwhich` does a name-based search, not an ownership check, and gives no update guidance.
-
-[NOTE][Debt][feature/owner-lookup] `source: feat/update` — APT lookup is name-based, not file-based.
-`dpkg -l "*$app*"` returns every package whose name contains the input (e.g. `pwhich c++` lists `libstdc++6`, unrelated libraries), not the package that installed the binary.
-Proposal: resolve the real path (`readlink -f`) and ask APT which package owns it (`dpkg -S <path>`). Keep the name-based search only as a fallback when the binary is not in PATH (e.g. GUI-only applications).
-Risk: low — output is noisy and can mislead, nothing breaks.
-Re-evaluate: 2026-12 or before adding any new lookup source.
+Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback), but no update guidance yet.
 
 [NOTE][Debt][feature/path-detection] `source: feat/update` — installs outside APT/Snap/Flatpak/AppImage are not detected.
-Manual installs show only "Executable: <path>" with no conclusion. The real path reveals the origin:
-`/snap/` → Snap · `/var/lib/flatpak/` or `~/.local/share/flatpak/` → Flatpak · `/opt/` → manual install ·
+Manual installs show only "Origin unknown". The real path reveals the origin (to add in `detect_origin`): `/opt/` → manual install ·
 `~/.local/bin/` → user install (pip, pipx, script) · `~/.nvm/` → npm · `~/.cargo/bin/` → cargo.
 AppImage is already covered by its own lookup (usual folders + menu shortcuts).
 Risk: low — missing detection, not a defect.
 Re-evaluate: 2026-12 or on the first manual install that pwhich fails to explain.
 
-[NOTE][Debt][feature/verdict-line] `source: feat/update` — no summary line.
-Results are a list the user must interpret. Proposal: print a verdict line first, e.g. `✅ Installed via: Snap`, or `❓ Origin unknown (manual install?)` when nothing matches.
-Depends on: feature/owner-lookup and feature/path-detection (the verdict needs reliable origin detection).
-Risk: low — usability only.
-Re-evaluate: 2026-12 or together with feature/owner-lookup.
-
 [NOTE][Debt][feature/install-history] `source: feat/update` — optional extra context for APT packages.
 Proposal: tell whether the package was installed manually or pulled in as a dependency (`apt-mark showmanual`), and show the install date from `/var/log/apt/history.log`.
 Risk: none — nice-to-have.
-Re-evaluate: 2027-01 or once the verdict line is implemented.
+Re-evaluate: 2027-01 or after feature/update-hint.
 
 [NOTE][Debt][feature/update-hint] `source: feat/update` — no guidance on how to update the application.
 Knowing the origin is only a means: the real need is knowing how to update the app, which depends on how it was installed. Proposal: after the verdict line, print an update hint per origin, and say whether the app updates itself.
@@ -63,7 +50,7 @@ Re-evaluate: 2026-12 or together with feature/path-detection.
 
 ### Design rules for origin detection and update hints
 
-Apply to feature/owner-lookup, feature/path-detection, feature/verdict-line and feature/update-hint. A wrong verdict is worse than no verdict, and hint texts go stale.
+Apply to `detect_origin`, the verdict line, feature/path-detection and feature/update-hint. A wrong verdict is worse than no verdict, and hint texts go stale.
 
 [NOTE][Debt][feature/detection-reliability] `source: feat/update` — path-based detection is approximate (moved binary, custom symlink).
 Rules:
@@ -88,4 +75,4 @@ Rules:
 Risk: low — usability only.
 Re-evaluate: 2027-01, then once a year.
 
-Suggested order: owner-lookup + verdict-line first (main gain), then path-detection together with update-hint (same detection mechanism), then install-history.
+Suggested order: path-detection together with update-hint (same detection mechanism), then install-history.

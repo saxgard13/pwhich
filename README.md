@@ -9,7 +9,9 @@
 - **Unified search**: Queries APT (`dpkg`), Snap and Flatpak at the same time.
 - **AppImage detection**: Searches the usual folders (`~/Applications`, `~/AppImages`, `~/.local/bin`, `/opt`, Downloads, Desktop) and the application menu shortcuts. An AppImage stored elsewhere without a shortcut is not found.
 - **Binary location**: Shows the path of the executable and, if it is a symbolic link, its real target.
-- **Partial name matching**: Filters matching packages for you.
+- **Verdict line**: States how the application was installed, with the evidence and a confidence level.
+- **Ownership check**: Asks `dpkg` which package owns the executable, instead of listing every package with a similar name.
+- **Partial name matching**: Lists the packages with a similar name when the command is not in the `PATH`.
 - **GNOME application shortcut**: Integrates into the applications menu and opens an interactive terminal.
 - **System-wide install**: Available globally through `/usr/local/bin/pwhich`.
 
@@ -76,21 +78,24 @@ pwhich --pause
 
 ## 🖥️ Example output
 
-🔍 Looking up origin of: firefox
+🔍 Looking up origin of: python3
 ----------------------------------------
-📍 Executable: /usr/bin/firefox
+✅ Installed via: APT — python3.14-minimal (confirmed by dpkg -S)
+
+📍 Executable: /usr/bin/python3
+🔗 Links to  : /usr/bin/python3.14
 
 📦 APT package (DEB):
-   - firefox              1:1snap1-0ubuntu9.1 
+   - python3.14-minimal        3.14.4-1ubuntu0.2   
 
-🟢 Snap package:
-   - firefox              157.0-1             
 ----------------------------------------
 
-If the executable is a symbolic link, an extra line shows its target:
+The first line is the verdict:
 
-📍 Executable: /usr/bin/c++
-🔗 Links to  : /usr/bin/x86_64-linux-gnu-g++-15
+- ✅ **Installed via**: stated by the package manager itself.
+- 🟡 **Probably via**: deduced from a path, a file name, or the only similar name found.
+- ❓ **Origin unknown**: no package manager knows this executable (manual install, for example).
+- ℹ️ **Also installed via**: another package manager has an application with the same name.
 
 ---
 
