@@ -8,7 +8,7 @@
 
 - **Unified search**: Queries APT (`dpkg`), Snap and Flatpak at the same time.
 - **AppImage detection**: Searches the usual folders (`~/Applications`, `~/AppImages`, `~/.local/bin`, `/opt`, Downloads, Desktop) and the application menu shortcuts. An AppImage stored elsewhere without a shortcut is not found.
-- **Other origins**: Recognizes commands installed with npm, nvm, pipx, cargo or rustup, and manual installs (`/opt`, `/usr/local`, `~/.local`, `~/bin`).
+- **Other origins**: Recognizes commands installed with npm, nvm, pipx, cargo or rustup, and manual installs (`/opt`, `/usr/local`, `~/.local`, `~/bin`, `~/.<tool>/bin`).
 - **Binary location**: Shows the path of the executable and, if it is a symbolic link, its real target.
 - **Verdict line**: States how the application was installed, with the evidence and a confidence level.
 - **Update hint**: Tells how to update the application, depending on how it was installed.
