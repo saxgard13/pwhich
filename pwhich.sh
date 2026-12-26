@@ -72,6 +72,46 @@ if command -v flatpak &>/dev/null; then
     fi
 fi
 
+# 5. AppImage lookup
+# AppImages have no registry: search the usual folders, then the menu shortcuts.
+find_appimages() {
+    local name=${1,,} file shortcut title
+
+    # The command itself may be a link to an AppImage
+    if [ -n "$bin" ] && [[ "${real,,}" == *.appimage ]]; then
+        echo "$real"
+    fi
+
+    while IFS= read -r file; do
+        title=${file##*/}
+        if [[ "${title,,}" == *"$name"* ]]; then
+            echo "$file"
+        fi
+    done < <(find ~/Applications ~/AppImages ~/.local/bin /opt \
+        "$(xdg-user-dir DOWNLOAD 2>/dev/null || echo ~/Downloads)" \
+        "$(xdg-user-dir DESKTOP 2>/dev/null || echo ~/Desktop)" \
+        -maxdepth 2 -iname "*.appimage" -xtype f 2>/dev/null)
+
+    for shortcut in ~/.local/share/applications/*.desktop; do
+        file=$(grep -m1 '^Exec=' "$shortcut" 2>/dev/null \
+            | grep -oiE '"/[^"]+\.appimage"|/[^[:space:]"]+\.appimage' | head -n 1 | tr -d '"')
+        # Skip shortcuts left behind by a deleted AppImage
+        [ -f "$file" ] || continue
+        title="$(grep -m1 '^Name=' "$shortcut") ${shortcut##*/} ${file##*/}"
+        title=${title#Name=}
+        if [[ "${title,,}" == *"$name"* ]]; then
+            echo "$file"
+        fi
+    done
+}
+
+appimage_res=$(find_appimages "$app" | sort -u)
+if [ -n "$appimage_res" ]; then
+    echo "🟣 AppImage:"
+    echo "$appimage_res" | awk '{printf "   - %s\n", $0}'
+    echo ""
+fi
+
 echo "----------------------------------------"
 
 # Keep the window open when launched from the graphical interface

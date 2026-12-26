@@ -2,9 +2,9 @@
 Version=1.0
 Type=Application
 Name=pwhich
-Comment=Package origin inspector (APT, Snap, Flatpak)
+Comment=Package origin inspector (APT, Snap, Flatpak, AppImage)
 Exec=pwhich --pause
 Icon=system-search
 Terminal=true
 Categories=System;
-Keywords=package;apt;snap;flatpak;which;find;
+Keywords=package;apt;snap;flatpak;appimage;which;find;
