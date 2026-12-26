@@ -1,12 +1,13 @@
 # 🔍 pwhich (Package Which)
 
-**pwhich** is a lightweight command-line utility and graphical application for **Ubuntu / Linux**. It quickly audits and identifies where a package or executable comes from across the different package managers (**APT/DEB**, **Snap** and **Flatpak**).
+**pwhich** is a lightweight command-line utility and graphical application for **Ubuntu / Linux**. It quickly audits and identifies where a package or executable comes from across the different package formats (**APT/DEB**, **Snap**, **Flatpak** and **AppImage**).
 
 ---
 
 ## ✨ Features
 
 - **Unified search**: Queries APT (`dpkg`), Snap and Flatpak at the same time.
+- **AppImage detection**: Searches the usual folders (`~/Applications`, `~/AppImages`, `~/.local/bin`, `/opt`, Downloads, Desktop) and the application menu shortcuts. An AppImage stored elsewhere without a shortcut is not found.
 - **Binary location**: Shows the path of the executable and, if it is a symbolic link, its real target.
 - **Partial name matching**: Filters matching packages for you.
 - **GNOME application shortcut**: Integrates into the applications menu and opens an interactive terminal.

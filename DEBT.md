@@ -26,10 +26,11 @@ Proposal: resolve the real path (`readlink -f`) and ask APT which package owns i
 Risk: low — output is noisy and can mislead, nothing breaks.
 Re-evaluate: 2026-12 or before adding any new lookup source.
 
-[NOTE][Debt][feature/path-detection] `source: feat/update` — installs outside APT/Snap/Flatpak are not detected.
+[NOTE][Debt][feature/path-detection] `source: feat/update` — installs outside APT/Snap/Flatpak/AppImage are not detected.
 Manual installs show only "Executable: <path>" with no conclusion. The real path reveals the origin:
 `/snap/` → Snap · `/var/lib/flatpak/` or `~/.local/share/flatpak/` → Flatpak · `/opt/` → manual install ·
-`~/.local/bin/` → user install (pip, pipx, script) · `~/.nvm/` → npm · `~/.cargo/bin/` → cargo · `*.AppImage` → AppImage.
+`~/.local/bin/` → user install (pip, pipx, script) · `~/.nvm/` → npm · `~/.cargo/bin/` → cargo.
+AppImage is already covered by its own lookup (usual folders + menu shortcuts).
 Risk: low — missing detection, not a defect.
 Re-evaluate: 2026-12 or on the first manual install that pwhich fails to explain.
 
