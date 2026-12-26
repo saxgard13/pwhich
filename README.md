@@ -25,6 +25,7 @@
 * pwhich.desktop: Desktop Entry file (GNOME shortcut)
 * install.sh: Automatic installation script
 * uninstall.sh: Uninstallation script
+* tests/run.sh: Automated tests (not installed)
 * DEBT.md: Known technical debt and pending decisions
 * README.md: Project documentation
 
@@ -108,7 +109,13 @@ The 🔄 line is guidance only: `pwhich` never runs the command and does not che
 
 Before each commit, check the scripts with [ShellCheck](https://www.shellcheck.net/) (`sudo apt install shellcheck`):
 
-shellcheck pwhich.sh install.sh uninstall.sh
+shellcheck pwhich.sh install.sh uninstall.sh tests/run.sh
+
+Then run the tests. They use fake package managers in a temporary folder, so they install nothing and do not depend on the packages of your machine:
+
+./tests/run.sh
+
+When you add an origin or change a verdict, add the matching case in `tests/run.sh`.
 
 ---
 

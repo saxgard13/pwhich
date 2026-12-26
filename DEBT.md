@@ -6,7 +6,7 @@ Known gaps and pending decisions. Each entry must be re-evaluated on its date or
 
 [NOTE][Debt][quality/lefthook] `source: feat/update` — lefthook not installed.
 No git hook runs ShellCheck before a commit, so the "run ShellCheck before each commit" rule (see README, Development) depends on manual discipline.
-Proposal: add `lefthook.yml` with a `pre-commit` hook running `shellcheck pwhich.sh install.sh uninstall.sh`.
+Proposal: add `lefthook.yml` with a `pre-commit` hook running `shellcheck pwhich.sh install.sh uninstall.sh tests/run.sh`, then `./tests/run.sh`.
 Risk: low — a missed run can only let a style or minor bug reach a PR.
 Re-evaluate: 2026-12 or on the next change to a shell script.
 
@@ -33,7 +33,7 @@ Rules:
 2. Three confidence levels, never an unqualified guess: `✅` certain, `🟡` probable (path-based), `❓` unknown. Prefer "Origin unknown" to a wrong verdict.
 3. Show the evidence next to the verdict (e.g. "confirmed by dpkg -S" or "based on path /opt/…") so the user can check it.
 4. On conflicting sources (e.g. Firefox: APT wrapper package + snap), list all of them and explain the link instead of picking one.
-5. Keep the classification in one function that takes a path and returns an origin, so it can be tested with a table of cases (`/snap/bin/x` → Snap, `/opt/x` → manual…). Adding tests is a separate decision: the project roadmap does not require them yet.
+5. Keep the classification in one function that takes a path and returns an origin, so it can be tested with a table of cases (`/snap/bin/x` → Snap, `/opt/x` → manual…). These cases live in `tests/run.sh`: add one for each new origin.
 Risk: medium for a public tool (misleading verdict), low for personal use.
 Re-evaluate: when adding a new origin.
 
