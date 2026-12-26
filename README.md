@@ -84,7 +84,7 @@ pwhich --pause
 🔍 Looking up origin of: python3
 ----------------------------------------
 ✅ Installed via: APT — python3.14-minimal (confirmed by dpkg -S)
-🔄 Update: sudo apt update && sudo apt install --only-upgrade python3.14-minimal
+🔄 Update: with the Software Updater (all packages), or this package only: sudo apt update && sudo apt install --only-upgrade python3.14-minimal
 
 📍 Executable: /usr/bin/python3
 🔗 Links to  : /usr/bin/python3.14
@@ -102,6 +102,8 @@ The first line is the verdict:
 - ℹ️ **Also installed via**: another package manager has an application with the same name.
 
 The 🔄 line is guidance only: `pwhich` never runs the command and does not check whether an update is available. If a command fails, refer to the documentation of the package manager. A `.deb` installed by hand, without a repository, is reported as not updated by APT.
+
+For APT, the Software Updater is the simplest way: it also updates the related packages (for example, `docker-ce-cli` is only the `docker` command, the engine is in `docker-ce`).
 
 ---
 
