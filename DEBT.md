@@ -18,28 +18,16 @@ Re-evaluate: 2026-12 or on the first config or credential file added to the repo
 
 ## Features
 
-Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback) and an update hint for APT, Snap, Flatpak and AppImage.
-
-[NOTE][Debt][feature/path-detection] `source: feat/update` — installs outside APT/Snap/Flatpak/AppImage are not detected.
-Manual installs show only "Origin unknown". The real path reveals the origin (to add in `detect_origin`): `/opt/` → manual install ·
-`pipx/venvs/<name>/` → pipx · `~/.local/bin/` → user install (pip, script) · `/node_modules/` → npm (with or without nvm) · `~/.cargo/bin/` → cargo.
-Add the matching text in `update_hint` for each new origin:
-- npm global: `npm update -g <package>` (per Node version when using nvm).
-- cargo: `cargo install <crate>` to reinstall the latest version.
-- pipx: `pipx upgrade <package>`.
-- `/opt` or archive: no general rule; download again from the vendor.
-AppImage is already covered by its own lookup (usual folders + menu shortcuts).
-Risk: low — missing detection, not a defect.
-Re-evaluate: 2026-12 or on the first manual install that pwhich fails to explain.
+Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback) and an update hint for each known origin (APT, Snap, Flatpak, AppImage, npm, nvm, pipx, cargo, rustup, manual install).
 
 [NOTE][Debt][feature/install-history] `source: feat/update` — optional extra context for APT packages.
 Proposal: tell whether the package was installed manually or pulled in as a dependency (`apt-mark showmanual`), and show the install date from `/var/log/apt/history.log`.
 Risk: none — nice-to-have.
-Re-evaluate: 2027-01 or after feature/path-detection.
+Re-evaluate: 2027-01.
 
 ### Design rules for origin detection and update hints
 
-Apply to `detect_origin`, `update_hint`, the verdict line and feature/path-detection. A wrong verdict is worse than no verdict, and hint texts go stale.
+Apply to `detect_origin`, `detect_by_path`, `update_hint` and the verdict line. A wrong verdict is worse than no verdict, and hint texts go stale.
 
 [NOTE][Debt][feature/detection-reliability] `source: feat/update` — path-based detection is approximate (moved binary, custom symlink).
 Rules:
@@ -52,7 +40,7 @@ Rules:
 4. On conflicting sources (e.g. Firefox: APT wrapper package + snap), list all of them and explain the link instead of picking one.
 5. Keep the classification in one function that takes a path and returns an origin, so it can be tested with a table of cases (`/snap/bin/x` → Snap, `/opt/x` → manual…). Adding tests is a separate decision: the project roadmap does not require them yet.
 Risk: medium for a public tool (misleading verdict), low for personal use.
-Re-evaluate: when implementing feature/path-detection.
+Re-evaluate: when adding a new origin.
 
 [NOTE][Debt][feature/hint-maintenance] `source: feat/update` — update hint texts can become outdated if a tool changes its update command.
 Rules:
@@ -63,5 +51,3 @@ Rules:
 5. Record the date hints were last verified (re-evaluation date below).
 Risk: low — usability only.
 Re-evaluate: 2027-01, then once a year.
-
-Suggested order: path-detection (with its update hints), then install-history.
