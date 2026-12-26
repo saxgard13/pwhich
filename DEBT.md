@@ -18,11 +18,16 @@ Re-evaluate: 2026-12 or on the first config or credential file added to the repo
 
 ## Features
 
-Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback), but no update guidance yet.
+Goal: answer "how did I install this application, and how do I update it?" reliably. `pwhich` gives a verdict on the origin (package ownership first, name search as a fallback) and an update hint for APT, Snap, Flatpak and AppImage.
 
 [NOTE][Debt][feature/path-detection] `source: feat/update` — installs outside APT/Snap/Flatpak/AppImage are not detected.
 Manual installs show only "Origin unknown". The real path reveals the origin (to add in `detect_origin`): `/opt/` → manual install ·
-`~/.local/bin/` → user install (pip, pipx, script) · `~/.nvm/` → npm · `~/.cargo/bin/` → cargo.
+`pipx/venvs/<name>/` → pipx · `~/.local/bin/` → user install (pip, script) · `/node_modules/` → npm (with or without nvm) · `~/.cargo/bin/` → cargo.
+Add the matching text in `update_hint` for each new origin:
+- npm global: `npm update -g <package>` (per Node version when using nvm).
+- cargo: `cargo install <crate>` to reinstall the latest version.
+- pipx: `pipx upgrade <package>`.
+- `/opt` or archive: no general rule; download again from the vendor.
 AppImage is already covered by its own lookup (usual folders + menu shortcuts).
 Risk: low — missing detection, not a defect.
 Re-evaluate: 2026-12 or on the first manual install that pwhich fails to explain.
@@ -30,27 +35,11 @@ Re-evaluate: 2026-12 or on the first manual install that pwhich fails to explain
 [NOTE][Debt][feature/install-history] `source: feat/update` — optional extra context for APT packages.
 Proposal: tell whether the package was installed manually or pulled in as a dependency (`apt-mark showmanual`), and show the install date from `/var/log/apt/history.log`.
 Risk: none — nice-to-have.
-Re-evaluate: 2027-01 or after feature/update-hint.
-
-[NOTE][Debt][feature/update-hint] `source: feat/update` — no guidance on how to update the application.
-Knowing the origin is only a means: the real need is knowing how to update the app, which depends on how it was installed. Proposal: after the verdict line, print an update hint per origin, and say whether the app updates itself.
-- APT: `sudo apt update && sudo apt install --only-upgrade <package>` (or the Software Updater).
-- Snap: automatic in the background; manual `sudo snap refresh <name>`.
-- Flatpak: not automatic; `flatpak update <app-id>`.
-- AppImage: no automatic update; close the app, download the new file, delete the old one, `chmod +x` the new one (some AppImages embed an updater).
-- npm global: `npm update -g <package>` (per Node version when using nvm).
-- cargo: `cargo install <crate>` to reinstall the latest version.
-- pip / pipx: `pipx upgrade <package>`.
-- `/opt` or archive: no general rule; download again from the vendor.
-Edge case: a manually installed `.deb` is not updated by APT unless a third-party repository was added (e.g. Chrome, VS Code). The script should tell the two cases apart.
-Scope: written hints only — no check for available updates (querying repositories is slow and much more complex).
-Depends on: feature/path-detection (same origin detection, plus one hint text per origin).
-Risk: low — usability only; hints may go stale if a tool changes its update command.
-Re-evaluate: 2026-12 or together with feature/path-detection.
+Re-evaluate: 2027-01 or after feature/path-detection.
 
 ### Design rules for origin detection and update hints
 
-Apply to `detect_origin`, the verdict line, feature/path-detection and feature/update-hint. A wrong verdict is worse than no verdict, and hint texts go stale.
+Apply to `detect_origin`, `update_hint`, the verdict line and feature/path-detection. A wrong verdict is worse than no verdict, and hint texts go stale.
 
 [NOTE][Debt][feature/detection-reliability] `source: feat/update` — path-based detection is approximate (moved binary, custom symlink).
 Rules:
@@ -75,4 +64,4 @@ Rules:
 Risk: low — usability only.
 Re-evaluate: 2027-01, then once a year.
 
-Suggested order: path-detection together with update-hint (same detection mechanism), then install-history.
+Suggested order: path-detection (with its update hints), then install-history.

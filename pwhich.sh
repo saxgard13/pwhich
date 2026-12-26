@@ -27,6 +27,31 @@ if [ -z "$app" ]; then
     exit 0
 fi
 
+# Print how to update an application: $1 = origin, $2 = package name(s) or id(s).
+# All the hint texts live here. Commands last verified: 2026-12.
+update_hint() {
+    case "$1" in
+        APT)
+            # A .deb installed by hand has no repository: APT never updates it
+            if command -v apt-cache &>/dev/null \
+                && ! apt-cache madison "$2" 2>/dev/null | grep -q 'Packages$'; then
+                echo "🔄 Update: not updated by APT (no repository provides it), download the new .deb from the vendor"
+            else
+                echo "🔄 Update: sudo apt update && sudo apt install --only-upgrade $2"
+            fi
+            ;;
+        Snap)
+            echo "🔄 Update: automatic, or now with: sudo snap refresh $2"
+            ;;
+        Flatpak)
+            echo "🔄 Update: flatpak update $2"
+            ;;
+        AppImage)
+            echo "🔄 Update: from the application if it offers it, otherwise download the new version, make it executable (chmod +x) and replace the old file"
+            ;;
+    esac
+}
+
 # Print the package owning a file, as stated by dpkg. Fails if there is none.
 apt_owner() {
     local path pattern owner
@@ -186,7 +211,13 @@ fp_res=$(match_name partial 2 <<< "$fp_all")
 
 appimage_res=$(find_appimages "$app" | sort -u)
 
-# 3. Verdict: "certain" only when a package manager states it
+# 3. Verdict and update hint: "certain" only when a package manager states it
+launches_snap=false
+# The Ubuntu "firefox" package, for example, only installs a script starting the snap
+if [ "$origin" = "APT" ] && grep -Iq '/snap/bin/' -- "$real" 2>/dev/null; then
+    launches_snap=true
+fi
+
 if [ "$level" = "certain" ]; then
     echo "✅ Installed via: $origin — $name ($evidence)"
 elif [ "$level" = "probable" ]; then
@@ -195,13 +226,16 @@ elif [ -n "$bin" ]; then
     echo "❓ Origin unknown (manual install?)"
 fi
 
-# The Ubuntu "firefox" package, for example, only installs a script starting the snap
-if [ "$origin" = "APT" ] && grep -Iq '/snap/bin/' -- "$real" 2>/dev/null; then
+if [ "$launches_snap" = true ]; then
+    # Updating this package would not update the application: no APT hint
     echo "↪ This APT package only launches the Snap version"
+elif [ -n "$origin" ]; then
+    update_hint "$origin" "$name"
 fi
 
 # Same name known by another manager: a second install, or the only one
 # when there is no command in PATH (graphical applications).
+# $1 = origin, $2 = matching lines, $3 = column to update by, $4 = evidence, $5 = note
 found=$bin
 report_exact() {
     local names
@@ -210,9 +244,13 @@ report_exact() {
     fi
     names=$(cut -f 1 <<< "$2" | sort -u | paste -sd ' ')
     if [ -n "$bin" ]; then
-        echo "ℹ️ Also installed via: $1 — $names$3"
+        echo "ℹ️ Also installed via: $1 — $names$5"
     else
         echo "✅ Installed via: $1 — $names (confirmed by $4)"
+    fi
+    # A transitional package (note) is not the application itself
+    if [ -z "$5" ]; then
+        update_hint "$1" "$(cut -f "$3" <<< "$2" | sort -u | paste -sd ' ')"
     fi
     found=yes
 }
@@ -220,22 +258,25 @@ note=""
 if [[ "$(cut -f 2 <<< "$apt_exact")" == *snap* ]]; then
     note=" (transitional package for the Snap version)"
 fi
-report_exact "APT" "$apt_exact" "$note" "dpkg-query"
-report_exact "Snap" "$snap_exact" "" "snap list"
-report_exact "Flatpak" "$fp_exact" "" "flatpak list"
+report_exact "APT" "$apt_exact" 1 "dpkg-query" "$note"
+report_exact "Snap" "$snap_exact" 1 "snap list" ""
+report_exact "Flatpak" "$fp_exact" 2 "flatpak list" ""
 
 if [ -z "$found" ]; then
     if [ -n "$appimage_res" ]; then
         echo "🟡 Probably via: AppImage (based on file or shortcut name)"
+        update_hint "AppImage"
     elif [ -n "$apt_res$snap_res$fp_res" ]; then
-        # One line per similar name: "origin — name"
+        # One line per similar application: origin, name, id to update
         similar=$({
-            awk -F'\t' 'NF {print "APT — " $1}' <<< "$apt_res"
-            awk -F'\t' 'NF {print "Snap — " $1}' <<< "$snap_res"
-            awk -F'\t' 'NF {print "Flatpak — " $1}' <<< "$fp_res"
+            awk -F'\t' 'NF {print "APT\t" $1 "\t" $1}' <<< "$apt_res"
+            awk -F'\t' 'NF {print "Snap\t" $1 "\t" $1}' <<< "$snap_res"
+            awk -F'\t' 'NF {print "Flatpak\t" $1 "\t" $2}' <<< "$fp_res"
         } | sort -u)
         if [ "$(wc -l <<< "$similar")" -eq 1 ]; then
-            echo "🟡 Probably via: $similar (only similar name found)"
+            IFS=$'\t' read -r origin name id <<< "$similar"
+            echo "🟡 Probably via: $origin — $name (only similar name found)"
+            update_hint "$origin" "$id"
         else
             echo "❓ No exact match, similar names are listed below"
         fi
