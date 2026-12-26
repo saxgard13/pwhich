@@ -37,7 +37,7 @@ update_hint() {
                 && ! apt-cache madison "$2" 2>/dev/null | grep -q 'Packages$'; then
                 echo "🔄 Update: not updated by APT (no repository provides it), download the new .deb from the vendor"
             else
-                echo "🔄 Update: sudo apt update && sudo apt install --only-upgrade $2"
+                echo "🔄 Update: with the Software Updater (all packages), or this package only: sudo apt update && sudo apt install --only-upgrade $2"
             fi
             ;;
         Snap)
